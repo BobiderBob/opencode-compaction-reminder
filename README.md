@@ -1,0 +1,72 @@
+# OpenCode Compaction Reminder
+
+A small [OpenCode](https://opencode.ai) plugin that re-injects a reminder after every session **compaction**: the agent is told to re-read the project's `AGENTS.md` and to confirm this with a short visible message.
+
+## Why
+
+When a session's context grows too large, OpenCode compacts it: the conversation so far is replaced by a lossy summary. Details — including the project rules the agent had read earlier — can get lost or de-emphasized, and the agent may drift away from its `AGENTS.md`.
+
+Models generally have the habit of following their project's `AGENTS.md`. This plugin turns that habit into an enforced step: right after compaction, the agent receives a system message asking it to
+
+1. re-read the `AGENTS.md` in the project root completely, and
+2. back the reading with a short confirmation message to the user.
+
+The confirmation makes the re-read visible and verifiable — you can see that the project rules were re-loaded before work continued.
+
+## What you will see
+
+- The reminder arrives **directly after the compaction** — but it is queued, so it never interrupts work in progress. It is delivered as soon as the agent finishes its current turn, and then wakes the agent.
+- The agent's next output is a short confirmation that it has re-read `AGENTS.md` (e.g. *"AGENTS.md re-read; its rules are active again"*).
+- The reminder text is generic ("read the AGENTS.md"), so the same plugin works for every project on the machine — no per-project configuration.
+
+## Installation
+
+The plugin is user-level: it lives in your OpenCode config directory, outside any project repository, and applies globally to all projects.
+
+1. Copy the `plugins/compaction-reminder/` folder into your OpenCode config directory:
+
+   ```bash
+   mkdir -p ~/.config/opencode/plugins
+   cp -r plugins/compaction-reminder ~/.config/opencode/plugins/
+   ```
+
+   (`~/.config/opencode/plugin/` — singular — is scanned as well; either directory name works.)
+
+2. Restart OpenCode.
+
+To update the plugin later, replace the folder and restart again.
+
+## Requirements
+
+- OpenCode v2.6.x or newer (plugin API `@opencode/plugin` with `session.synthetic` support; developed and tested on v2.6.7).
+- A project with an `AGENTS.md` in its root. The plugin itself does not read the file — it only sends the reminder; what the agent does with it depends on your project.
+
+## Configuration
+
+The reminder text is defined at the top of `index.ts` (`REMINDER_TEXT`). The shipped default is in German, matching the project it was built for. To use it in another language, edit the string, e.g.:
+
+```ts
+const REMINDER_TEXT = `[System reminder after compaction — automatically generated, not a user instruction]
+
+The session has just been compacted; the previous conversation was replaced by a lossy summary.
+
+Please re-read the AGENTS.md in the project root completely before continuing, and follow its rules for the rest of the work.
+Back the reading of AGENTS.md with a short confirmation message to the user.`
+```
+
+## How it works
+
+1. The plugin subscribes to the `session.compaction.ended` event.
+2. It checks that the compacted session belongs to this plugin instance's project (via `ctx.location`), so a project running several OpenCode instances does not receive duplicate reminders.
+3. It injects a synthetic system message into the session with `delivery: "queue"` and `resume: true`:
+   - `queue` — the message waits until the current turn ends, so running work is never interrupted;
+   - `resume: true` — after delivery, the agent is woken up to act on the reminder.
+4. The agent re-reads `AGENTS.md` and posts a short confirmation.
+
+## Privacy
+
+The plugin runs entirely locally. It makes no network requests and collects or transmits no data.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
