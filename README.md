@@ -78,4 +78,4 @@ The plugin runs entirely locally. It makes no network requests and collects or t
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT + NO CLAUDE (MITNC-1.0) — see [LICENSE](LICENSE). MIT-style terms for everyone except Anthropic, PBC and its affiliates/products (Claude, Claude Code, ClaudeBot, etc.), which are excluded from all rights, including training and TDM.
