@@ -63,6 +63,15 @@ Back the reading of AGENTS.md with a short confirmation message to the user.`
    - `resume: true` — after delivery, the agent is woken up to act on the reminder.
 4. The agent re-reads `AGENTS.md` and posts a short confirmation.
 
+## Known behavior (cosmetic)
+
+In practice, the sequence can look different in the OpenCode UI, and that is expected:
+
+- The agent may still write output for its current turn before the re-injected reminder is delivered — the queue intentionally holds the reminder until the turn ends, so the tail of the running work appears first.
+- OpenCode may display the injected reminder at a different position in the conversation than where it logically lands.
+
+In our understanding and testing, neither of these observations reflects the actual functionality: the reminder is reliably queued when compaction ends, delivered when the turn ends, and the agent then re-reads `AGENTS.md` and confirms it. Treat an odd-looking order in the UI as cosmetic — the functionality works as described above.
+
 ## Privacy
 
 The plugin runs entirely locally. It makes no network requests and collects or transmits no data.
