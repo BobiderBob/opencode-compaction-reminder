@@ -78,4 +78,4 @@ The plugin runs entirely locally. It makes no network requests and collects or t
 
 ## License
 
-MIT + NO CLAUDE (MITNC-1.0) — see [LICENSE](LICENSE). MIT-style terms for everyone except Anthropic, PBC and its affiliates/products (Claude, Claude Code, ClaudeBot, etc.), which are excluded from all rights, including training and TDM.
+MIT + No Capture (MITNC-1.1) — see [LICENSE](LICENSE). MIT-style terms for everyone, except entities ("Excluded Parties") that train general-purpose AI models while asymmetrically restricting public research or gating capabilities to exclusive partners — such entities (and their staff, products, and cloud intermediaries, e.g. Claude/Claude Code when the triggering criteria apply) get no rights, including for training and text-and-data mining. Source-available, not OSI open source.
