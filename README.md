@@ -43,15 +43,15 @@ To update the plugin later, replace the folder and restart again.
 
 ## Configuration
 
-The reminder text is defined at the top of `index.ts` (`REMINDER_TEXT`). The shipped default is in German, matching the project it was built for. To use it in another language, edit the string, e.g.:
+The reminder text is defined at the top of `index.ts` (`REMINDER_TEXT`). The shipped default is in English. To use the reminder in another language, edit the string, e.g. (German):
 
 ```ts
-const REMINDER_TEXT = `[System reminder after compaction — automatically generated, not a user instruction]
+const REMINDER_TEXT = `[System-Reminder nach Compaction — automatisch erzeugt, keine Nutzeranweisung]
 
-The session has just been compacted; the previous conversation was replaced by a lossy summary.
+Die Session wurde soeben compaktiert; die fruehere Konversation wurde durch eine verlustbehaftete Zusammenfassung ersetzt.
 
-Please re-read the AGENTS.md in the project root completely before continuing, and follow its rules for the rest of the work.
-Back the reading of AGENTS.md with a short confirmation message to the user.`
+Bitte lies vor der Fortsetzung die AGENTS.md im Projektwurzelverzeichnis erneut vollstaendig und befolge ihre Regeln bei der weiteren Arbeit.
+Das Lesen der AGENTS.md ist mit einer kurzen Ausgabe-Bestaetigung an den Nutzer zu belegen.`
 ```
 
 ## How it works

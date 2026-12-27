@@ -21,14 +21,14 @@
 
 import { Plugin } from "@opencode/plugin"
 
-// Default reminder text (German — matching the project this plugin was built
-// for). Customize it to your project's language; see README.
-const REMINDER_TEXT = `[System-Reminder nach Compaction — automatisch erzeugt, keine Nutzeranweisung]
+// Default reminder text (English). Customize it to your project's language;
+// see README.
+const REMINDER_TEXT = `[System reminder after compaction — automatically generated, not a user instruction]
 
-Die Session wurde soeben compaktiert; die fruehere Konversation wurde durch eine verlustbehaftete Zusammenfassung ersetzt.
+The session has just been compacted; the previous conversation was replaced by a lossy summary.
 
-Bitte lies vor der Fortsetzung die AGENTS.md im Projektwurzelverzeichnis erneut vollstaendig und befolge ihre Regeln bei der weiteren Arbeit.
-Das Lesen der AGENTS.md ist mit einer kurzen Ausgabe-Bestaetigung an den Nutzer zu belegen.`
+Please re-read the AGENTS.md in the project root completely before continuing, and follow its rules for the rest of the work.
+Back the reading of AGENTS.md with a short confirmation message to the user.`
 
 const normalize = (value: string) => value.replace(/\/+$/, "")
 
