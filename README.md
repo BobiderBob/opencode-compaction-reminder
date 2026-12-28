@@ -1,51 +1,77 @@
-# OpenCode Compaction Reminder
+# OpenCode Context Gate
 
-A small [OpenCode](https://opencode.ai) plugin that re-injects a reminder after every session **compaction**: the agent is told to re-read the project's `AGENTS.md` and to confirm this with a short visible message.
+A small [OpenCode](https://opencode.ai) plugin that enforces one idea: **required context must actually be in the model's context before work continues.** It combines two previously separate plugins (`compaction-reminder` and `istqb-gate`) into a single user-level plugin with three enforcement layers.
 
 ## Why
 
-When a session's context grows too large, OpenCode compacts it: the conversation so far is replaced by a lossy summary. Details — including the project rules the agent had read earlier — can get lost or de-emphasized, and the agent may drift away from its `AGENTS.md`.
+When a session's context grows too large, OpenCode compacts it: the conversation so far is replaced by a lossy summary. Details — including the project rules the agent had read earlier (`AGENTS.md`) and any testing skills it had loaded — can get lost or de-emphasized, and the agent may drift away from them.
 
-Models generally have the habit of following their project's `AGENTS.md`. This plugin turns that habit into an enforced step: right after compaction, the agent receives a system message asking it to
+Models generally have the habit of following their project's `AGENTS.md`, and they improve markedly when they apply established testing techniques instead of improvising. This plugin turns both habits into enforced steps — each layer follows the same pattern: **block work, tell the model what to load, observe the load, release.**
 
-1. re-read the `AGENTS.md` in the project root completely, and
-2. back the reading with a short confirmation message to the user.
+## The three layers
 
-The confirmation makes the re-read visible and verifiable — you can see that the project rules were re-loaded before work continued.
+1. **Compaction reminder (soft).** Right after every compaction, the agent receives a queued system message asking it to re-read the project's `AGENTS.md` completely and back the reading with a short visible confirmation. Queued, so it never interrupts work in progress — it is delivered as soon as the current turn ends, and then wakes the agent.
+
+2. **Hard reread gate (opt-in).** Compaction drops the project rules from the context, so a reminder alone can be ignored. When hard mode is enabled (see Configuration), edits are **denied** after compaction until the session has actually read `AGENTS.md` again — verified by the read tool, or by any completed shell command that touched the file (an escape hatch, so the gate cannot deadlock a session that read it another way). The denial message tells the agent exactly what to do. The gate only arms for projects that have an `AGENTS.md`, and it never blocks non-edit actions.
+
+3. **ISTQB skill gate.** Test files may only be changed or committed by a session that has loaded a testing skill — loading the skill is what puts the technique text (boundary value analysis, decision tables, state transitions, …) into the session context. Editing or committing test files without one is denied, with a message naming the skills to load; a test file written and committed in a single command that slipped past the pre-check is flagged afterwards. Which skill fits the case is decided by the rule in `~/.config/opencode/AGENTS.md`, not by the gate.
+
+All layers are fail-open: a defect in the plugin must never stop work — errors are logged and the call passes.
 
 ## What you will see
 
-- The reminder arrives **directly after the compaction** — but it is queued, so it never interrupts work in progress. It is delivered as soon as the agent finishes its current turn, and then wakes the agent.
-- The agent's next output is a short confirmation that it has re-read `AGENTS.md` (e.g. *"AGENTS.md re-read; its rules are active again"*).
-- The reminder text is generic ("read the AGENTS.md"), so the same plugin works for every project on the machine — no per-project configuration.
+- The reminder arrives directly after compaction; the agent's next output is a short confirmation that it has re-read `AGENTS.md`.
+- With hard mode on: an edit attempted right after compaction is denied with instructions, until `AGENTS.md` has been read — then it goes through.
+- Editing or committing test files without a testing skill loaded is denied with instructions; after loading one, the same call succeeds.
 
 ## Installation
 
 The plugin is user-level: it lives in your OpenCode config directory, outside any project repository, and applies globally to all projects.
 
-1. Copy the `plugins/compaction-reminder/` folder into your OpenCode config directory:
+1. Copy the `plugins/context-gate/` folder into your OpenCode config directory:
 
    ```bash
    mkdir -p ~/.config/opencode/plugins
-   cp -r plugins/compaction-reminder ~/.config/opencode/plugins/
+   cp -r plugins/context-gate ~/.config/opencode/plugins/
    ```
 
    (`~/.config/opencode/plugin/` — singular — is scanned as well; either directory name works.)
 
-2. Restart OpenCode.
+2. If you upgrade from the older separate plugins, remove them so nothing is enforced twice:
+
+   ```bash
+   rm -rf ~/.config/opencode/plugins/compaction-reminder ~/.config/opencode/plugins/istqb-gate
+   ```
+
+3. Restart OpenCode (or run `/reload`).
 
 To update the plugin later, replace the folder and restart again.
 
-## Requirements
-
-- OpenCode v2.6.x or newer (plugin API `@opencode/plugin` with `session.synthetic` support; developed and tested on v2.6.7).
-- A project with an `AGENTS.md` in its root. The plugin itself does not read the file — it only sends the reminder; what the agent does with it depends on your project.
-
 ## Configuration
 
-The reminder text is defined at the top of `index.ts` (`REMINDER_TEXT`). The shipped default is in English. To use the reminder in another language, edit the string, e.g. (German):
+**Hard reread gate — opt-in, off by default.** Enable it in one of two ways:
 
-```ts
+- Environment variable (works with the folder install above): add a line to `~/.config/opencode/server.env` and restart the OpenCode service:
+
+  ```
+  CONTEXT_GATE_HARD_REREAD=1
+  ```
+
+- Plugin options, when the plugin is referenced from `opencode.jsonc` instead of the auto-scanned plugins folder:
+
+  ```jsonc
+  {
+    "plugins": [
+      { "package": "/home/you/.config/opencode/plugins/context-gate", "options": { "hardReread": true } }
+    ]
+  }
+  ```
+
+  (Do not list it in `plugins` *and* keep it in the auto-scanned folder — that loads it twice.)
+
+**Reminder text.** Defined at the top of `index.js` (`REMINDER_TEXT`). The shipped default is in English; edit the string to use another language, e.g. (German):
+
+```js
 const REMINDER_TEXT = `[System-Reminder nach Compaction — automatisch erzeugt, keine Nutzeranweisung]
 
 Die Session wurde soeben compaktiert; die fruehere Konversation wurde durch eine verlustbehaftete Zusammenfassung ersetzt.
@@ -54,14 +80,21 @@ Bitte lies vor der Fortsetzung die AGENTS.md im Projektwurzelverzeichnis erneut 
 Das Lesen der AGENTS.md ist mit einer kurzen Ausgabe-Bestaetigung an den Nutzer zu belegen.`
 ```
 
+**Skill gate.** The list of accepted testing skills is `SKILLS` in `gate.mjs`. The skills themselves are installed separately at the user level (e.g. `~/.config/opencode/skills/`); the gate only checks that one of them was loaded in the session. The judgment rule — which skill fits which change — belongs in your `~/.config/opencode/AGENTS.md`.
+
+## Requirements
+
+- OpenCode v2.6.x or newer (plugin API with `session.synthetic` support; developed and tested on v2.6.7).
+- For the tests: Node.js 18+ (`node --test gate.test.mjs`). The skill gate's commit detection uses `git`.
+- The reminder and hard reread layers do nothing unless the project has an `AGENTS.md` in its root.
+
 ## How it works
 
-1. The plugin subscribes to the `session.compaction.ended` event.
-2. It checks that the compacted session belongs to this plugin instance's project (via `ctx.location`), so a project running several OpenCode instances does not receive duplicate reminders.
-3. It injects a synthetic system message into the session with `delivery: "queue"` and `resume: true`:
-   - `queue` — the message waits until the current turn ends, so running work is never interrupted;
-   - `resume: true` — after delivery, the agent is woken up to act on the reminder.
-4. The agent re-reads `AGENTS.md` and posts a short confirmation.
+1. The plugin subscribes to `session.skill.activated` and `session.compaction.ended`.
+2. On compaction it resets the session's "skill loaded" state (the skill text is gone with the summary), sends the queued reminder — but only for sessions belonging to this plugin instance's project, so a project running several OpenCode instances does not get duplicates — and, in hard mode, arms the reread gate if the project has an `AGENTS.md`.
+3. A `permission.evaluate` hook denies edit actions while the reread gate is armed, and denies test-file edits/commits while no testing skill is loaded.
+4. A `tool.execute.after` hook observes the loads: a completed skill load releases the skill gate; a completed read of `AGENTS.md` (or a shell command that touched it) releases the reread gate.
+5. `delivery: "queue"` + `resume: true` means the reminder waits until the agent has finished its current work, and then wakes it to act.
 
 ## Known behavior (cosmetic)
 
